@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoomKit — room-code multiplayer for HTML5 games, no server bill (demand probe)</title>
+<meta name="description" content="Play the co-op defense demo first, then tell me if a one-file, no-build-step PeerJS room kit is worth $29. Nothing is for sale yet.">
+<style>
+  :root{color-scheme:dark;--bg:#0d1020;--card:#171b31;--text:#f4f5ff;--muted:#aab0d6;--accent:#7c8cff;--accent2:#39d0b2;--line:#2a3054}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 80% -10%,#26306e,transparent),var(--bg);color:var(--text)}
+  main{max-width:1080px;margin:0 auto;padding:48px 20px 72px}
+  .kicker{letter-spacing:.14em;text-transform:uppercase;color:var(--accent2);font-size:13px;font-weight:700}
+  h1{font-size:clamp(32px,6vw,54px);line-height:1.08;margin:14px 0}
+  .lead{color:var(--muted);font-size:19px;line-height:1.6;max-width:760px}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:start;margin-top:30px}
+  @media(max-width:820px){.hero{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px}
+  .tag{color:var(--accent2);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.1em}
+  h2{margin:10px 0 8px;font-size:26px}.card p,.card li{color:var(--muted);line-height:1.6}
+  ul{padding-left:20px}
+  .price{font-size:30px;font-weight:800;margin-top:14px}
+  .price small{font-size:14px;color:var(--muted);font-weight:500}
+  a.cta,button.cta{display:block;width:100%;text-align:center;margin-top:14px;background:var(--accent);color:white;text-decoration:none;font-weight:700;padding:14px 18px;border-radius:12px;border:0;font:inherit;cursor:pointer}
+  a.cta.play{background:var(--accent2);color:#04241c;font-size:18px;padding:16px 18px}
+  a.cta:hover,button.cta:hover{filter:brightness(1.12)}
+  button.cta[disabled]{background:#2a3054;color:var(--muted);cursor:not-allowed}
+  .demo-frame{width:100%;height:560px;border:1px solid var(--line);border-radius:20px;background:#0d1226}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:22px}
+  .small h2{font-size:21px}.small .price{font-size:24px}
+  .note{margin-top:30px;border:1px solid var(--line);border-radius:16px;padding:18px 20px;color:var(--muted);line-height:1.65}
+  .compare{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+  .compare th,.compare td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;color:var(--muted);vertical-align:top}
+  .compare th{color:var(--text)}
+  footer{margin-top:28px;color:var(--muted);font-size:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Validation, not a launch — play first, judge after</div>
+  <h1>Room-code multiplayer for your HTML5 game. One file, no build step, no server bill.</h1>
+  <p class="lead">Don't take my word for it: the co-op defense game below is playable right now, solo with bots or with friends via a room code.
+  That exact room layer is the product I'm testing. Nothing is for sale yet and no payment is taken — the waitlist signal decides whether it gets built properly.</p>
+
+  <section class="hero">
+    <div>
+      <a class="cta play" href="demo.html">▶ Play the demo (solo with bots, or create a room)</a>
+      <iframe class="demo-frame" src="demo.html" title="Nebula Wardens playable demo" loading="lazy" style="margin-top:16px"></iframe>
+      <p class="note" style="margin-top:12px">In the demo: summon wardens, combine identical pairs, survive waves and bosses.
+      Create a room and share the 6-character code — friends join from phone or laptop, no install, no account.</p>
+    </div>
+
+    <article class="card">
+      <div class="tag">For indie game devs · main test</div>
+      <h2>RoomKit for HTML5 Games</h2>
+      <p>The room layer from the demo, packaged so you can drop it into your own static game:</p>
+      <ul>
+        <li><strong>One HTML file, no build step</strong> — host it on GitHub Pages or any static host; no game server to run or pay for</li>
+        <li><strong>PeerJS/WebRTC room codes</strong>, host-authoritative state sync (guest taps → host → snapshot broadcast)</li>
+        <li><strong>Bot fallback</strong> for empty seats, and a bot takes over when a guest disconnects</li>
+        <li><strong>Late join</strong>: a friend joining mid-wave receives the current board</li>
+        <li><strong>Solo/offline mode</strong> with bots when the PeerJS CDN or signaling is unavailable</li>
+        <li>The playable co-op defense game included as the reference implementation</li>
+      </ul>
+      <p><strong>Honest limits, up front:</strong> the host's browser runs the game, so if the host leaves the shared room ends
+      (guests keep playing solo with bots from the last synced state). There is no relay infrastructure of our own beyond PeerJS's default signaling/ICE, so some strict networks/NATs may not connect.
+      This is for small co-op/party games with friends, not competitive or large-scale multiplayer.
+      The room features above are implemented in the demo you can play on this page; wider cross-device testing is still ongoing, which is part of why this is a waitlist and not a checkout.</p>
+      <div class="price">$29 <small>one-time, planned</small></div>
+      <button class="cta" data-concept="roomkit" type="button">Join the RoomKit waitlist</button>
+    </article>
+  </section>
+
+  <section class="card" style="margin-top:22px">
+    <div class="tag">Why not just use…?</div>
+    <h2>Where RoomKit would have to earn its $29</h2>
+    <table class="compare">
+      <tr><th>Option</th><th>What you get</th><th>The gap RoomKit targets</th></tr>
+      <tr><td>Complete multiplayer games on CodeCanyon (~$75)</td><td>A finished game with multiplayer, sometimes host-leave continuity</td><td>You're buying someone else's game, not a room layer for <em>your</em> game</td></tr>
+      <tr><td>Free PeerJS host-sync starters (GitHub)</td><td>Minimal sync skeleton</td><td>No lobby UX, bot fallback, disconnect handling, or playable reference game</td></tr>
+      <tr><td>Playroom Kit (free tier)</td><td>Hosted multiplayer SDK</td><td>Another platform/account in your stack; RoomKit is a file you own, $0 running cost</td></tr>
+      <tr><td>Roll your own</td><td>Full control</td><td>Sync, seat/bot logic, and disconnect edge cases are exactly where weekends disappear</td></tr>
+    </table>
+    <p>If none of that gap matters to you, the honest answer is: don't join the waitlist. That signal is the point of this page.</p>
+  </section>
+
+  <section class="grid">
+    <article class="card small">
+      <div class="tag">For friend groups · secondary</div>
+      <h2>Party Night in a Link</h2>
+      <p>The demo game itself as a party product: one link, 2–8 friends, no installs or accounts, ~15-minute co-op rounds with bots filling seats. Free to play; paid custom room themes for the host.</p>
+      <div class="price">$4.99 <small>host pack, planned</small></div>
+      <button class="cta" data-concept="party" type="button">Join the Party Night waitlist</button>
+    </article>
+
+    <article class="card small">
+      <div class="tag">한국 크리에이터용 · secondary</div>
+      <h2>AI 웹게임 출시 키트</h2>
+      <p>AI로 만든 웹게임을 실제로 배포하고 판매 페이지까지 올리는 데 필요한 프롬프트, QA 체크리스트, 리스팅 템플릿 묶음. (GitHub Pages 배포, 모바일 QA, itch.io·크몽 문구)</p>
+      <div class="price">29,000원 <small>예정 가격</small></div>
+      <button class="cta" data-concept="launchkit" type="button">출시 알림 신청하기</button>
+    </article>
+  </section>
+
+  <div class="note"><strong>How this test works:</strong> play the demo, then join a waitlist only if you'd actually pay the stated price.
+  Real signups from strangers → it gets built and sold. Silence → it gets dropped. No spam, one launch email at most.</div>
+  <footer>Built by an indie developer testing demand in the open. Prices are planned launch prices, not offers. The demo game and art are original.</footer>
+</main>
+<script>
+  /* ============================================================
+     CONFIG — set this ONE constant to the waitlist form URL
+     (e.g. a Tally or Google Form) before publishing.
+     Until it is set, waitlist buttons show a "not connected yet"
+     state instead of navigating to a dead placeholder URL.
+     ============================================================ */
+  const WAITLIST_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSf_XSbygysVwKT6fNY3CQxv5U4d6TN_ajCAqHm4unoVGdBy7w/viewform";
+
+  const params = new URLSearchParams(location.search);
+  const source = params.get('utm_source') || params.get('src') || '';
+  document.querySelectorAll('[data-concept]').forEach(btn => {
+    if (!WAITLIST_FORM_URL) {
+      btn.disabled = true;
+      btn.textContent = 'Waitlist opening soon — form not connected yet';
+      btn.title = 'The waitlist form is not connected yet. Play the demo meanwhile!';
+      return;
+    }
+    btn.addEventListener('click', () => {
+      const url = new URL(WAITLIST_FORM_URL);
+      url.searchParams.set('concept', btn.dataset.concept);
+      if (source) url.searchParams.set('src', source);
+      location.href = url.toString();
+    });
+  });
+</script>
+</body>
+</html>

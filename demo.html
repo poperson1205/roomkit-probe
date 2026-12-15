@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nebula Wardens — playable co-op defense demo (RoomKit probe)</title>
+<meta name="description" content="Original random-defense demo: summon, combine, survive waves and bosses. Solo with bots offline, or room-code co-op over PeerJS with no game server.">
+<style>
+  :root{--bg:#0d1226;--panel:#171e3d;--panel2:#202955;--ink:#f4f6ff;--muted:#aab4dd;--accent:#ffd166;--good:#5eead4;--bad:#fb7185;--line:#39437a}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 600px at 50% -10%,#2a3570,var(--bg));color:var(--ink)}
+  .wrap{max-width:980px;margin:0 auto;padding:16px}
+  h1{font-size:clamp(24px,4vw,40px);margin:4px 0} .sub{color:var(--muted);margin:0 0 12px;line-height:1.5}
+  .bar,.lobby{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .stat{background:var(--panel2);border-radius:10px;padding:8px 12px;min-width:84px}.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:12px}
+  button{background:var(--accent);color:#231a00;border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;min-height:44px}
+  button.secondary{background:var(--panel2);color:var(--ink);border:1px solid var(--line)} button:disabled{opacity:.45;cursor:not-allowed}
+  input{background:#0b0f22;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px;min-height:44px}
+  #joinCode{text-transform:uppercase;width:110px} #playerName{width:130px}
+  .code{font-family:ui-monospace,monospace;font-size:24px;letter-spacing:3px;color:var(--good)}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:13px}
+  .chip.bot{color:var(--muted)} .chip.you{border-color:var(--good)}
+  #status{border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:12px;background:#101736;color:var(--muted);line-height:1.5}
+  #status b{color:var(--ink)}
+  #field{position:relative;height:190px;background:linear-gradient(180deg,#141b3d,#10162f);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+  .lane{position:absolute;left:0;right:0;top:50%;height:54px;transform:translateY(-50%);background:repeating-linear-gradient(90deg,#26306a 0 34px,#222b5e 34px 68px);border-block:2px dashed #4c5aa8}
+  .gate{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:40px}
+  .enemy{position:absolute;top:50%;transform:translate(-50%,-50%);text-align:center;will-change:left}
+  .enemy .face{font-size:34px;filter:drop-shadow(0 4px 6px #0008)} .enemy.boss .face{font-size:58px}
+  .hp{width:44px;height:6px;background:#0009;border-radius:99px;margin:2px auto;overflow:hidden}.hp i{display:block;height:100%;background:var(--bad)}
+  .shot{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);transform:translate(-50%,-50%)}
+  #grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+  .slot{min-height:96px;background:var(--panel);border:1px dashed var(--line);border-radius:14px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px;text-align:center;font:inherit}
+  .slot.filled{border-style:solid;color:var(--ink)} .slot.selected{outline:3px solid var(--accent)}
+  .slot .face{font-size:36px}.slot small{color:var(--muted)} .tier{color:var(--accent);letter-spacing:2px}
+  #log{background:#0b0f22;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:54px;color:var(--muted);line-height:1.5}
+  .note{font-size:13px;color:var(--muted);line-height:1.6} kbd{background:#0006;padding:1px 6px;border-radius:5px}
+  a{color:var(--good)}
+  @media(max-width:640px){#grid{grid-template-columns:repeat(3,1fr)}.slot{min-height:86px}#field{height:160px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✦ Nebula Wardens</h1>
+  <p class="sub">Original random-defense demo for the RoomKit probe — summon wardens, combine identical pairs, survive waves and bosses.
+  Play <b>solo with bots right now</b> (works offline, no account), or create a room and share the code for co-op over PeerJS/WebRTC with no game server.</p>
+
+  <div id="status" role="status">Loading…</div>
+
+  <section class="lobby" aria-label="Room lobby">
+    <input id="playerName" maxlength="16" placeholder="Your name" aria-label="Your name">
+    <button class="secondary" id="createRoom">Create room</button>
+    <span class="code" id="roomCode" aria-label="Room code">------</span>
+    <button class="secondary" id="copyCode" disabled>Copy code</button>
+    <input id="joinCode" maxlength="6" placeholder="CODE" aria-label="Room code to join">
+    <button class="secondary" id="joinRoom">Join room</button>
+    <button class="secondary" id="leaveRoom" disabled>Leave / solo</button>
+    <span id="roster" aria-label="Players"></span>
+  </section>
+
+  <section class="bar">
+    <div class="stat"><span>Gold (shared)</span><b id="gold">0</b></div>
+    <div class="stat"><span>Lives</span><b id="lives">0</b></div>
+    <div class="stat"><span>Wave</span><b id="wave">0</b></div>
+    <div class="stat"><span>Score</span><b id="score">0</b></div>
+    <button id="summon">Summon (20g)</button>
+    <button id="startWave">Start wave</button>
+    <button class="secondary" id="autoCombine">Auto-combine: OFF</button>
+    <button class="secondary" id="botsToggle">Bots: ON</button>
+    <button class="secondary" id="restart">Restart</button>
+  </section>
+
+  <div id="field"><div class="lane"></div><div class="gate">🏰</div></div>
+  <div id="grid"></div>
+  <div id="log" role="status"></div>
+  <p class="note">How to play: tap/click a warden, then an identical warden at the same tier to combine. Keys <kbd>S</kbd> summon · <kbd>Space</kbd> wave · <kbd>A</kbd> auto-combine.
+  Everyone in a room shares one board, gold pool, and lives — any player (or bot) can summon, combine, and start waves.</p>
+  <p class="note"><strong>Honest limits:</strong> the host's browser runs the game (host-authoritative). If the host leaves, the shared room ends;
+  guests keep playing solo with bots from the last synced state. There is no relay infrastructure of our own beyond PeerJS's default signaling/ICE, so some strict networks/NATs may still fail to connect —
+  solo mode always works. Empty seats are filled by bots; if a guest disconnects, a bot takes over that seat.
+  <a href="index.html">← Back to the probe page</a></p>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+/* Nebula Wardens demo — original game + original room-code layer.
+   Modes: solo (you + bots, fully offline), host (authoritative, runs sim,
+   broadcasts snapshots), guest (sends intents, renders host snapshots). */
+const CONFIG = {
+  startGold: 100, startLives: 10, summonCost: 20, slots: 15, seats: 4,
+  units: [
+    {id:"ember", name:"Ember Sprite", face:"🔥", weight:30, damage:7,  rate:0.9},
+    {id:"tide",  name:"Tide Guard",   face:"💧", weight:28, damage:6,  rate:0.7},
+    {id:"thorn", name:"Thorn Archer", face:"🌿", weight:24, damage:10, rate:1.3},
+    {id:"volt",  name:"Volt Fox",     face:"⚡", weight:13, damage:15, rate:1.1},
+    {id:"stone", name:"Stone Golem",  face:"🪨", weight:5,  damage:26, rate:1.8},
+  ],
+  maxTier: 3, bossEvery: 5,
+  enemy: {baseHp:42, hpGrowth:1.32, speed:34, reward:6},
+  peerPrefix: "nebula-wardens-room-",
+};
+const BOT_NAMES = ["Mira", "Jun", "Pax"];
+const $ = id => document.getElementById(id);
+
+let mode = "solo";              // solo | host | guest
+let peer = null, hostConn = null;
+const guestConns = new Map();   // peerId -> DataConnection (host side)
+let roomCode = "";
+let selected = -1;              // local UI selection only
+let botsEnabled = true;
+let botTimer = 3;
+let lastLog = "";
+
+function freshState(){ return {gold:CONFIG.startGold, lives:CONFIG.startLives, wave:0, score:0,
+  slots:Array(CONFIG.slots).fill(null), enemies:[], shots:[], auto:false,
+  spawning:0, spawnTimer:0, bossPending:false, over:false, uid:1, waveClearedFor:0}; }
+let S = freshState();
+let seats = [];                 // [{id,name,kind:'you'|'guest'|'bot'}] length CONFIG.seats
+function myName(){ const v = $("playerName").value.trim(); return v || "You"; }
+function resetSeats(){
+  seats = [{id:"you", name:myName(), kind:"you"}];
+  for (let i=0;i<CONFIG.seats-1;i++) seats.push({id:"bot"+i, name:BOT_NAMES[i]+" (bot)", kind:"bot"});
+}
+resetSeats();
+
+function log(msg){ lastLog = msg; $("log").textContent = msg; }
+function setStatus(html){ $("status").innerHTML = html; }
+function unitDef(id){ return CONFIG.units.find(u=>u.id===id); }
+function pickUnit(){ const t=CONFIG.units.reduce((a,u)=>a+u.weight,0); let r=Math.random()*t;
+  for (const u of CONFIG.units){ if ((r-=u.weight)<=0) return u; } return CONFIG.units[0]; }
+
+/* ---------- game actions (run on solo/host only; guests send intents) ---------- */
+function doSummon(by){
+  if (S.over) return false;
+  const empty = S.slots.findIndex(s=>!s);
+  if (empty<0){ log("Board full — combine two identical wardens to free a slot."); return false; }
+  if (S.gold<CONFIG.summonCost){ log("Not enough gold. Clear a wave to earn more."); return false; }
+  S.gold -= CONFIG.summonCost;
+  const u = pickUnit(); S.slots[empty] = {id:u.id, tier:1, cool:0};
+  log((by?by+" summoned ":"Summoned ")+u.face+" "+u.name+".");
+  if (S.auto) autoCombineAll();
+  return true;
+}
+function doCombine(a,b,by){
+  const A=S.slots[a], B=S.slots[b];
+  if (!A||!B||a===b) return false;
+  if (A.id!==B.id||A.tier!==B.tier){ log("Combine needs the same warden at the same tier."); return false; }
+  if (A.tier>=CONFIG.maxTier){ log("Already max tier."); return false; }
+  B.tier++; S.slots[a]=null;
+  log((by?by+" combined into ":"Combined into ")+"tier "+B.tier+" "+unitDef(B.id).name+"!");
+  return true;
+}
+function autoCombineAll(){
+  let changed=true, guard=0;
+  while (changed && guard++<50){ changed=false;
+    for (let i=0;i<S.slots.length && !changed;i++) for (let j=i+1;j<S.slots.length;j++){
+      const A=S.slots[i], B=S.slots[j];
+      if (A&&B&&A.id===B.id&&A.tier===B.tier&&A.tier<CONFIG.maxTier){ B.tier++; S.slots[i]=null; changed=true; break; }
+    }
+  }
+}
+function doStartWave(by){
+  if (S.over || S.spawning>0 || S.enemies.length){ if(!S.over) log("Wave already in progress."); return false; }
+  S.wave++; S.spawning = 6 + S.wave*2; S.spawnTimer = 0;
+  S.bossPending = (S.wave % CONFIG.bossEvery === 0);
+  log((by?by+" started ":"")+"Wave "+S.wave+" incoming"+(S.bossPending?" — a boss approaches!":"")+".");
+  return true;
+}
+function doRestart(){
+  const auto=S.auto; S=freshState(); S.auto=auto; selected=-1;
+  log("New run. Summon a few wardens, then start wave 1.");
+}
+function spawnEnemy(boss){
+  const hp = Math.round(CONFIG.enemy.baseHp*Math.pow(CONFIG.enemy.hpGrowth,S.wave-1)*(boss?14:1));
+  S.enemies.push({uid:S.uid++, x:-4, hp, maxHp:hp, boss:!!boss,
+    speed:CONFIG.enemy.speed*(boss?0.55:0.9+Math.random()*0.25)});
+}
+
+/* Bots fill empty seats and take over disconnected guests' seats.
+   They act on the shared board so a solo/1-human room still plays like co-op. */
+function botAct(){
+  const bots = seats.filter(s=>s.kind==="bot");
+  if (!bots.length || S.over) return;
+  const bot = bots[Math.floor(Math.random()*bots.length)];
+  // 1) combine a pair if possible
+  for (let i=0;i<S.slots.length;i++) for (let j=i+1;j<S.slots.length;j++){
+    const A=S.slots[i], B=S.slots[j];
+    if (A&&B&&A.id===B.id&&A.tier===B.tier&&A.tier<CONFIG.maxTier){ doCombine(i,j,bot.name); return; }
+  }
+  // 2) summon if we can afford it and the board has room
+  const filled = S.slots.filter(Boolean).length;
+  if (S.gold>=CONFIG.summonCost && filled<CONFIG.slots && (filled<6 || S.gold>=60)){ doSummon(bot.name); return; }
+  // 3) start a wave if idle and board is non-empty
+  if (!S.spawning && !S.enemies.length && filled>=3) doStartWave(bot.name);
+}
+
+function stepSim(dt){
+  if (S.over) return;
+  if (botsEnabled){ botTimer-=dt; if (botTimer<=0){ botTimer=3.5; botAct(); } }
+  if (S.spawning>0){ S.spawnTimer-=dt;
+    if (S.spawnTimer<=0){ spawnEnemy(false); S.spawning--; S.spawnTimer=0.85;
+      if (S.spawning===0 && S.bossPending){ spawnEnemy(true); S.bossPending=false; } } }
+  const fieldW = ($("field") && $("field").clientWidth) || 900;
+  for (const e of S.enemies) e.x += e.speed*dt/fieldW*100;
+  for (const s of S.slots){ if(!s) continue; s.cool-=dt;
+    if (s.cool<=0 && S.enemies.length){
+      const target = S.enemies.reduce((a,b)=>b.x>a.x?b:a);
+      const dmg = Math.round(unitDef(s.id).damage*Math.pow(2.4,s.tier-1));
+      S.shots.push({x:8+Math.random()*70, y:18+Math.random()*20, tx:target.x, ty:50, t:0, dmg, target:target.uid});
+      s.cool = unitDef(s.id).rate;
+    } }
+  for (const sh of S.shots){ sh.t+=dt*3.2; sh.x+=(sh.tx-sh.x)*dt*7; sh.y+=(sh.ty-sh.y)*dt*7;
+    if (sh.t>=1 && !sh.done){ sh.done=true; const e=S.enemies.find(e=>e.uid===sh.target); if(e) e.hp-=sh.dmg; } }
+  S.shots = S.shots.filter(s=>!s.done);
+  for (const e of [...S.enemies]){
+    if (e.hp<=0){ S.enemies=S.enemies.filter(x=>x!==e);
+      const reward = e.boss?80:CONFIG.enemy.reward+S.wave;
+      S.gold+=reward; S.score+=e.boss?500:50;
+      if (e.boss) log("Boss defeated! +"+reward+" gold."); }
+    else if (e.x>=96){ S.enemies=S.enemies.filter(x=>x!==e);
+      S.lives-=e.boss?5:1; log(e.boss?"The boss breached the gate! -5 lives.":"An enemy slipped through. -1 life.");
+      if (S.lives<=0){ S.lives=0; S.over=true; log("Game over — reached wave "+S.wave+" with score "+S.score+". Hit Restart to try again."); } }
+  }
+  if (!S.over && S.wave>0 && S.spawning===0 && S.enemies.length===0 && S.waveClearedFor!==S.wave){
+    S.waveClearedFor=S.wave; const bonus=18+S.wave*2; S.gold+=bonus;
+    log("Wave "+S.wave+" cleared! +"+bonus+" gold. Summon or start the next wave."); }
+}
+
+/* ---------- networking (PeerJS, host-authoritative) ---------- */
+function snapshot(){
+  return {type:"state", S:{gold:S.gold,lives:S.lives,wave:S.wave,score:S.score,auto:S.auto,over:S.over,
+    slots:S.slots, enemies:S.enemies.map(e=>({uid:e.uid,x:e.x,hp:e.hp,maxHp:e.maxHp,boss:e.boss})),
+    shots:S.shots.map(s=>({x:s.x,y:s.y}))},
+    seats:seats.map(s=>({name:s.name,kind:s.kind})), log:lastLog, botsEnabled};
+}
+function applySnapshot(msg){
+  Object.assign(S, msg.S); S.spawning=0; S.bossPending=false;
+  seats = msg.seats.map((s,i)=>({id:"seat"+i, name:s.name, kind:s.kind}));
+  botsEnabled = !!msg.botsEnabled;
+  if (msg.log && msg.log!==lastLog) log(msg.log);
+  render();
+}
+function broadcast(){ if (mode!=="host") return; const msg=snapshot();
+  guestConns.forEach(c=>{ if (c.open) c.send(msg); }); }
+let broadcastTimer=0;
+
+function peerAvailable(){ return typeof Peer!=="undefined"; }
+function makeCode(){ const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let s="";
+  for(let i=0;i<6;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+function destroyPeer(){ if (peer){ try{peer.destroy();}catch(e){} peer=null; }
+  hostConn=null; guestConns.clear(); }
+function goSolo(reason){
+  destroyPeer(); mode="solo"; roomCode=""; $("roomCode").textContent="------";
+  $("copyCode").disabled=true; $("leaveRoom").disabled=true;
+  resetSeats(); render();
+  setStatus("<b>Solo mode</b> — you + bots. "+(reason||"")+
+    (peerAvailable() ? " Create a room to invite friends with a code." :
+     " PeerJS CDN/signaling unavailable, so rooms are off — solo with bots works offline."));
+}
+function seatForGuest(peerId, name){
+  let idx = seats.findIndex(s=>s.kind==="bot");
+  if (idx<0) return -1;
+  seats[idx] = {id:peerId, name:(name||"Guest").slice(0,16), kind:"guest"};
+  return idx;
+}
+function createRoom(){
+  if (!peerAvailable()){ goSolo("Rooms need the PeerJS library, which didn't load."); return; }
+  destroyPeer(); roomCode = makeCode();
+  peer = new Peer(CONFIG.peerPrefix+roomCode);
+  setStatus("Creating room <b>"+roomCode+"</b>…");
+  peer.on("open", ()=>{
+    mode="host"; resetSeats(); seats[0].name=myName();
+    $("roomCode").textContent=roomCode; $("copyCode").disabled=false; $("leaveRoom").disabled=false;
+    setStatus("<b>Hosting room "+roomCode+"</b> — share the code. Bots hold empty seats until friends join (late join gets the current board).");
+    log("Room "+roomCode+" open. Summon wardens or start wave 1 — bots will help.");
+    render();
+  });
+  peer.on("connection", conn=>{
+    conn.on("open", ()=>{
+      guestConns.set(conn.peer, conn);
+      // guest introduces itself; seat assigned on hello (or default after timeout)
+      conn.send(snapshot());
+    });
+    conn.on("data", msg=>{
+      if (!msg || typeof msg!=="object") return;
+      const seat = seats.find(s=>s.id===conn.peer);
+      if (msg.type==="hello"){
+        if (!seat){ const idx=seatForGuest(conn.peer, msg.name);
+          if (idx<0){ conn.send({type:"full"}); conn.close(); return; }
+          log(seats[idx].name+" joined the room."); }
+        broadcast(); render(); return;
+      }
+      if (!seat) return;
+      if (msg.type==="summon") doSummon(seat.name);
+      else if (msg.type==="wave") doStartWave(seat.name);
+      else if (msg.type==="combine") doCombine(msg.a|0, msg.b|0, seat.name);
+      else if (msg.type==="auto"){ S.auto=!S.auto; if(S.auto) autoCombineAll(); log(seat.name+" turned auto-combine "+(S.auto?"ON":"OFF")+"."); }
+      else if (msg.type==="restart") doRestart();
+      broadcast(); render();
+    });
+    const drop = ()=>{
+      if (!guestConns.has(conn.peer)) return;
+      guestConns.delete(conn.peer);
+      const idx = seats.findIndex(s=>s.id===conn.peer);
+      if (idx>=0){ const name=seats[idx].name;
+        seats[idx]={id:"bot"+idx, name:BOT_NAMES[idx-1]+" (bot)", kind:"bot"};
+        log(name+" disconnected — a bot took over that seat."); }
+      broadcast(); render();
+    };
+    conn.on("close", drop); conn.on("error", drop);
+  });
+  peer.on("error", err=>{
+    if (err.type==="unavailable-id"){ createRoom(); return; } // code collision: retry fresh code
+    goSolo("Room error ("+(err.type||"network")+").");
+  });
+}
+function joinRoom(code){
+  if (!peerAvailable()){ goSolo("Rooms need the PeerJS library, which didn't load."); return; }
+  code = (code||"").trim().toUpperCase();
+  if (code.length<4){ log("Enter the 6-character room code first."); return; }
+  destroyPeer(); peer = new Peer();
+  setStatus("Joining room <b>"+code+"</b>…");
+  peer.on("open", ()=>{
+    hostConn = peer.connect(CONFIG.peerPrefix+code, {reliable:true});
+    hostConn.on("open", ()=>{
+      mode="guest"; roomCode=code;
+      $("roomCode").textContent=code; $("copyCode").disabled=false; $("leaveRoom").disabled=false;
+      hostConn.send({type:"hello", name:myName()});
+      setStatus("<b>Joined room "+code+"</b> — the host runs the game; your taps are sent to the host.");
+      log("Connected to room "+code+".");
+    });
+    hostConn.on("data", msg=>{
+      if (!msg) return;
+      if (msg.type==="state") applySnapshot(msg);
+      else if (msg.type==="full") goSolo("That room is full (4 seats).");
+    });
+    const hostGone = ()=>{
+      if (mode!=="guest") return;
+      // Keep the last synced board and continue solo with bots.
+      const keep=S; goSolo("The host left, so the shared room ended — continuing solo with bots from the last synced board.");
+      S=keep; log("Host left. Solo with bots from here — your board and gold carried over."); render();
+    };
+    hostConn.on("close", hostGone); hostConn.on("error", hostGone);
+  });
+  peer.on("error", err=>{
+    if (err.type==="peer-unavailable") goSolo("No room found with code "+code+" — check the code, or the host may have left.");
+    else goSolo("Connection error ("+(err.type||"network")+").");
+  });
+}
+
+/* Local intent: apply directly in solo/host, send to host as guest. */
+function intent(msg, localFn){
+  if (mode==="guest"){ if (hostConn && hostConn.open) hostConn.send(msg); }
+  else { localFn(); broadcast(); render(); }
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  const g=$("grid"); g.innerHTML="";
+  S.slots.forEach((s,i)=>{
+    const d=document.createElement("button");
+    d.className="slot"+(s?" filled":"")+(selected===i?" selected":"");
+    if (s){ const u=unitDef(s.id);
+      d.innerHTML='<span class="face">'+u.face+'</span><span>'+u.name+'</span><span class="tier">'+"★".repeat(s.tier)+'</span><small>DMG '+Math.round(u.damage*Math.pow(2.4,s.tier-1))+'</small>';
+    } else d.innerHTML="<span>Empty</span><small>summon to fill</small>";
+    d.onclick=()=>{
+      if (selected<0){ if (s){ selected=i; render(); } }
+      else if (selected===i){ selected=-1; render(); }
+      else { const a=selected; selected=-1; intent({type:"combine",a,b:i}, ()=>doCombine(a,i,myName())); render(); }
+    };
+    g.appendChild(d);
+  });
+  $("roster").innerHTML = seats.map(s=>
+    '<span class="chip'+(s.kind==="bot"?" bot":s.kind==="you"?" you":"")+'">'+
+    s.name.replace(/[<>&"]/g,"")+(s.kind==="you"?" (you)":"")+"</span>").join(" ");
+  $("autoCombine").textContent="Auto-combine: "+(S.auto?"ON":"OFF");
+  $("botsToggle").textContent="Bots: "+(botsEnabled?"ON":"OFF");
+  drawField();
+}
+function drawField(){
+  const f=$("field");
+  f.querySelectorAll(".enemy,.shot").forEach(n=>n.remove());
+  for (const e of S.enemies){ const d=document.createElement("div");
+    d.className="enemy"+(e.boss?" boss":""); d.style.left=e.x+"%";
+    d.innerHTML='<div class="face">'+(e.boss?"👹":"👾")+'</div><div class="hp"><i style="width:'+Math.max(0,e.hp/e.maxHp*100)+'%"></i></div>';
+    f.appendChild(d); }
+  for (const s of S.shots){ const d=document.createElement("div"); d.className="shot";
+    d.style.left=s.x+"%"; d.style.top=s.y+"%"; f.appendChild(d); }
+  $("gold").textContent=S.gold; $("lives").textContent=S.lives;
+  $("wave").textContent=S.wave; $("score").textContent=S.score;
+}
+let last=performance.now();
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if (mode!=="guest"){
+    stepSim(dt);
+    if (mode==="host"){ broadcastTimer-=dt;
+      if (broadcastTimer<=0){ broadcastTimer=0.15; broadcast(); } }
+    drawField();
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- wiring ---------- */
+$("summon").onclick=()=>intent({type:"summon"}, ()=>doSummon(myName()));
+$("startWave").onclick=()=>intent({type:"wave"}, ()=>doStartWave(myName()));
+$("autoCombine").onclick=()=>intent({type:"auto"}, ()=>{
+  S.auto=!S.auto; if(S.auto) autoCombineAll(); log("Auto-combine "+(S.auto?"ON":"OFF")+"."); });
+$("botsToggle").onclick=()=>{
+  if (mode==="guest"){ log("Only the host can toggle bots."); return; }
+  botsEnabled=!botsEnabled; log("Bots "+(botsEnabled?"ON — they summon/combine/start waves":"OFF — empty seats idle")+".");
+  broadcast(); render(); };
+$("restart").onclick=()=>intent({type:"restart"}, doRestart);
+$("createRoom").onclick=createRoom;
+$("joinRoom").onclick=()=>joinRoom($("joinCode").value);
+$("leaveRoom").onclick=()=>goSolo("You left the room.");
+$("copyCode").onclick=()=>{
+  if (navigator.clipboard && roomCode) navigator.clipboard.writeText(roomCode).then(()=>log("Room code "+roomCode+" copied."));
+  else log("Room code: "+roomCode); };
+$("playerName").onchange=()=>{ if (mode!=="guest"){ seats[0].name=myName(); broadcast(); render(); } };
+addEventListener("keydown",e=>{
+  if (e.target && e.target.tagName==="INPUT") return;
+  if (e.key==="s"||e.key==="S") $("summon").click();
+  if (e.key==="a"||e.key==="A") $("autoCombine").click();
+  if (e.code==="Space"){ e.preventDefault(); $("startWave").click(); }
+});
+
+/* Deep link: ?room=CODE pre-fills join box. */
+const roomParam = new URLSearchParams(location.search).get("room");
+if (roomParam) $("joinCode").value = roomParam.toUpperCase().slice(0,6);
+
+goSolo("");
+log("Welcome, Warden. Summon a few wardens, then start wave 1. Bots help; combine two identical wardens to tier up.");
+render(); requestAnimationFrame(tick);
+
+/* Test hook (also handy for tinkering in devtools). */
+window.__demo = { getState:()=>S, getMode:()=>mode, getSeats:()=>seats,
+  summon:()=>doSummon("Test"), startWave:()=>doStartWave("Test"),
+  combine:(a,b)=>doCombine(a,b,"Test"), step:stepSim,
+  setBots:v=>{botsEnabled=!!v;}, restart:doRestart };
+</script>
+</body>
+</html>
